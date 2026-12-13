@@ -2,103 +2,71 @@
 
 Production-oriented Streamlit scanner for NSE stocks. It evaluates a symbol list using EMA20, SMA50, SMA200, RSI14, MACD, volume participation, and ATR volatility context.
 
-## Architecture
+## How it works
 
-The application follows a modular architecture with clear separation of concerns:
+Symbols are fetched from Yahoo Finance, indicators are computed, each stock is scored, and the results are ranked. The optional AI brief summarizes the results and never changes a score.
 
-```
-┌─────────────────────────────────────────────┐
-│        Streamlit Web Interface              │
-│  (app.py - UI, Interactive Controls)        │
-└──────────────┬──────────────────────────────┘
-               │
-        ┌──────┴──────┬─────────────┬──────────────┐
-        │             │             │              │
-┌───────▼────────┐ ┌─┴────────┐ ┌──┴────────────┐ │
-│ Data Provider  │ │ Scanner  │ │ LLM Service  │ │
-│ (Yahoo Finance)│ │(Signals) │ │ (AI Brief)   │ │
-└────────────────┘ └──────────┘ └──────────────┘ │
-                                                  │
-        ┌─────────────────────────────────────────┘
-        │
-   ┌────▼──────────────────────┐
-   │   Indicators Module        │
-   │ (EMA, SMA, RSI, MACD, ATR) │
-   └────────────────────────────┘
-```
+- **Data**: 3 years of daily bars. Today's bar is ignored until 15:45 IST. Downloads are cached for 15 minutes.
+- **History**: a stock needs 220 daily bars; otherwise, it is shown as `ERROR`.
+- **Signal**: set by the 9-point short score (7+ `STRONG`, 5-6 `WATCH`, else `SKIP`). The 10-point positional score breaks ties in the ranking.
+- **Indicators**: EMA20, SMA50, SMA200, Wilder RSI14, MACD 12/26/9, ATR14 (simple average), 20-day average volume.
+- **Horizons**: the short score targets 1-5 day trades. The positional score adds longer-horizon trend slope, breakout, and volatility checks for 1-3 month candidates.
 
-**Key Components:**
+These outputs are screening research, not trade instructions.
 
-- **Data Provider** (`data_provider.py`) - Fetches OHLCV data from Yahoo Finance with demo mode support
-- **Scanner** (`scanner.py`) - Evaluates symbols using weighted technical rules (9-point short score, 10-point positional score)
-- **Indicators** (`indicators.py`) - Computes EMA20, SMA50, SMA200, RSI14, MACD, ATR14, volume participation
-- **LLM Service** (`llm.py`) - Optional Groq-powered AI desk brief generator
-- **Models** (`models.py`) - Data classes for signals and scan results
-- **Config** (`config.py`) - Centralized configuration management
-
-## Project Structure
+## Project structure
 
 ```
 TRADE_swing/
-│
-├── app.py                          # Main Streamlit application entry point
-├── README.md                       # This file
-├── requirements.txt                # Python dependencies
-│
-├── src/                            # Source code package
-│   └── trade_swing/
-│       ├── __init__.py
-│       ├── config.py               # Configuration defaults and settings
-│       ├── models.py               # Pydantic data models (ScanResult, Signal)
-│       ├── data_provider.py        # Yahoo Finance data fetcher with demo mode
-│       ├── indicators.py           # Technical indicator calculations
-│       ├── scanner.py              # Core scanning logic and scoring
-│       ├── llm.py                  # Groq LLM integration for market briefs
-│       └── logging_config.py       # Logging configuration
-│
-├── tests/                          # Test suite
-│   └── test_scanner.py             # Unit tests for scanner
-│
-├── logs/                           # Application logs directory
-│
-└── venv/                           # Python virtual environment (created locally)
+├── app.py                  # Streamlit entry point
+├── README.md               # This file
+├── LICENSE.md              # MIT License
+├── pyproject.toml          # Pytest settings
+├── requirements.txt        # Python dependencies
+├── .env.example            # Environment variable template
+├── src/trade_swing/
+│   ├── config.py           # Settings
+│   ├── models.py           # Signal enum and ScanResult dataclass
+│   ├── data_provider.py    # Yahoo Finance fetcher and demo data
+│   ├── indicators.py       # Technical indicators
+│   ├── scanner.py          # Scoring and ranking
+│   ├── llm.py              # Groq desk brief
+│   ├── logging_config.py   # Console and file logging
+│   └── ui/                 # Page components and styles
+└── tests/                  # Pytest suite, runs offline
 ```
 
-**Directory Descriptions:**
-
-- **`app.py`** - Streamlit UI orchestrator; manages sidebar inputs, data flow, and visualization
-- **`src/trade_swing/`** - Core business logic organized into focused modules
-- **`tests/`** - Pytest test suite for validation and regression testing
-- **`logs/`** - Runtime logs for debugging and monitoring
-
-## Tech Stack
+## Tech stack
 
 | Layer | Technology | Purpose |
 |-------|-----------|---------|
-| **Frontend** | Streamlit ≥1.38 | Interactive web interface, real-time updates |
-| **Data Processing** | pandas ≥2.2, numpy ≥2.0 | Time-series analysis, indicator computation |
+| **Frontend** | Streamlit ≥1.50 | Interactive web interface, real-time updates |
+| **Data Processing** | pandas ≥2.2, NumPy ≥2.0 | Time-series analysis, indicator computation |
 | **Data Source** | yfinance ≥0.2.40 | NSE OHLCV data retrieval |
 | **Visualization** | Plotly ≥5.24 | Interactive charts and technical analysis plots |
-| **AI/LLM** | Groq ≥0.11 | Optional LLM-powered market insights (needs API key) |
+| **AI/LLM** | Groq ≥0.11 | Optional AI summary of scan results (needs an API key) |
 | **Configuration** | python-dotenv ≥1.0 | Environment variable management |
-| **Data I/O** | openpyxl ≥3.1 | Excel export support |
 | **Testing** | pytest ≥8 | Unit test framework |
 | **Language** | Python 3.11+ | Core application |
 
 ## Run
 
 ```powershell
+python -m venv venv                  # first time only
 .\venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
-$env:PYTHONPATH = ".\src"
 streamlit run app.py
 ```
 
-**Supported Data Source:** Yahoo Finance provides NSE stock data. Enter NSE symbols (e.g., RELIANCE, TCS, INFY, HDFCBANK). Stocks not found in Yahoo Finance will display as "NOT FOUND" in the results table.
+To use the optional AI desk brief, copy `.env.example` to `.env` and add your `GROQ_API_KEY`.
 
-Copy `.env.example` to `.env` and add `GROQ_API_KEY` only when the optional AI desk brief is needed.
+Enter NSE symbols separated by commas (for example, `RELIANCE, TCS, INFY, HDFCBANK`). Data comes from Yahoo Finance. Symbols for which it returns no data appear as `NOT FOUND` in the results table.
 
-The short score targets 1-5 day trades. The positional score adds longer-horizon trend slope, breakout, and volatility checks for 1-3 month candidates. These outputs are screening research, not trade instructions.
+## Test
+
+```powershell
+python -m pytest
+```
 
 ## Disclaimer
 

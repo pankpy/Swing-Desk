@@ -1,5 +1,17 @@
 import pandas as pd
 
+RSI_PERIOD = 14
+
+
+def _rsi(close: pd.Series, period: int = RSI_PERIOD) -> pd.Series:
+    """Wilder RSI: 100 with no losses in the average, 50 for a completely flat series."""
+    delta = close.diff()
+    smoothing = {"alpha": 1 / period, "adjust": False, "min_periods": period}
+    gains = delta.clip(lower=0).ewm(**smoothing).mean()
+    losses = (-delta.clip(upper=0)).ewm(**smoothing).mean()
+    movement = gains + losses
+    return (100 * gains / movement).mask(movement == 0, 50.0)
+
 
 def add_indicators(data: pd.DataFrame) -> pd.DataFrame:
     """Add the indicators used by both horizons to an OHLCV frame."""
@@ -9,10 +21,7 @@ def add_indicators(data: pd.DataFrame) -> pd.DataFrame:
     frame["SMA50"] = close.rolling(50).mean()
     frame["SMA200"] = close.rolling(200).mean()
     frame["VolumeSMA20"] = frame["Volume"].rolling(20).mean()
-    delta = close.diff()
-    gains = delta.clip(lower=0).rolling(14).mean()
-    losses = -delta.clip(upper=0).rolling(14).mean()
-    frame["RSI14"] = 100 - (100 / (1 + gains.div(losses.replace(0, pd.NA))))
+    frame["RSI14"] = _rsi(close)
     fast = close.ewm(span=12, adjust=False).mean()
     slow = close.ewm(span=26, adjust=False).mean()
     frame["MACD"] = fast - slow

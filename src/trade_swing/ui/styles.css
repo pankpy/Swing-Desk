@@ -1,0 +1,111 @@
+@import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Space+Grotesk:wght@400;500;600;700&display=swap');
+
+:root {
+    --ink: #17221f;
+    --muted: #64736d;
+    --mint: #b6e3c1;
+    --orange: #f28c5b;
+    --paper: #f5f2e9;
+}
+
+/* Main app */
+.stApp {
+    background: var(--paper);
+    color: var(--ink);
+    font-family: 'Space Grotesk', sans-serif;
+}
+
+/* Sidebar */
+[data-testid='stSidebar'] {
+    background: #173b35;
+}
+
+/* Sidebar text - don't force this onto input controls */
+[data-testid='stSidebar'] label,
+[data-testid='stSidebar'] .stMarkdown,
+[data-testid='stSidebar'] p,
+[data-testid='stSidebar'] h1,
+[data-testid='stSidebar'] h2,
+[data-testid='stSidebar'] h3 {
+    color: #eff8ed !important;
+}
+
+/* Button labels are paragraphs, so restore dark text on the orange button */
+[data-testid='stSidebar'] .stButton > button p {
+    color: #17221f !important;
+}
+
+/* Text area */
+[data-testid='stSidebar'] textarea {
+    color: #17221f !important;
+    background-color: #f5f2e9 !important;
+    caret-color: #17221f !important;
+    -webkit-text-fill-color: #17221f !important;
+}
+
+/* Text area placeholder */
+[data-testid='stSidebar'] textarea::placeholder {
+    color: #64736d !important;
+    opacity: 1 !important;
+    -webkit-text-fill-color: #64736d !important;
+}
+
+/* Text area label */
+[data-testid='stSidebar'] [data-testid='stWidgetLabel'] {
+    color: #eff8ed !important;
+}
+
+/* Sidebar divider */
+[data-testid='stSidebar'] hr {
+    border-color: rgba(239, 248, 237, 0.25);
+}
+
+/* Headings */
+h1 {
+    font-size: 3.5rem !important;
+    letter-spacing: -2px;
+    line-height: .95 !important;
+}
+
+h2, h3 {
+    letter-spacing: -1px;
+}
+
+/* Eyebrow */
+.eyebrow {
+    font: 500 12px 'DM Mono';
+    color: var(--orange);
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+}
+
+/* Metrics */
+.metric {
+    border-top: 2px solid var(--ink);
+    padding-top: 10px;
+}
+
+.metric-label {
+    font: 500 11px 'DM Mono';
+    color: var(--muted);
+    text-transform: uppercase;
+}
+
+.metric-value {
+    font-size: 2rem;
+    font-weight: 700;
+}
+
+/* Buttons */
+.stButton > button {
+    border-radius: 2px;
+    background: var(--orange);
+    color: #17221f !important;
+    border: 0;
+    font-weight: 700;
+}
+
+/* DataFrame */
+div[data-testid='stDataFrame'] {
+    border: 1px solid #c9cec6;
+}

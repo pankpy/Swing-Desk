@@ -3,6 +3,7 @@ from dataclasses import asdict
 
 import pandas as pd
 
+from .config import DEFAULT_CONFIG
 from .indicators import add_indicators
 from .models import ScanResult, Signal
 
@@ -15,17 +16,21 @@ class SwingScanner:
     SHORT_MAX = 9
     POSITIONAL_MAX = 10
 
+    def __init__(self, min_history_rows: int = DEFAULT_CONFIG.min_history_rows) -> None:
+        self.min_history_rows = min_history_rows
+
     def scan(self, symbol: str, daily_data: pd.DataFrame) -> ScanResult:
         try:
-            frame = add_indicators(daily_data).dropna(
-                subset=["EMA20", "SMA50", "SMA200", "VolumeSMA20", "RSI14", "MACD", "MACDSignal", "ATR14"]
-            )
-            full_frame = add_indicators(daily_data)
-            if frame.empty or len(full_frame) < 2:
-                raise ValueError("not enough history after indicator warm-up")
-            row = frame.iloc[-1]
-            previous = full_frame.loc[:row.name].iloc[-2]
-            prior_breakout = full_frame["Close"].rolling(20).max().shift(1).loc[row.name]
+            if len(daily_data) < self.min_history_rows:
+                raise ValueError(f"needs {self.min_history_rows} daily bars, got {len(daily_data)}")
+            frame = add_indicators(daily_data)
+            row, previous = frame.iloc[-1], frame.iloc[-2]
+            # Never fall back to an older bar: that would report a stale price as current.
+            required = ["Close", "Volume", "EMA20", "SMA50", "SMA200", "VolumeSMA20", "RSI14", "MACD", "MACDSignal", "ATR14"]
+            missing = [name for name in required if pd.isna(row[name])]
+            if missing:
+                raise ValueError(f"latest bar is missing: {', '.join(missing)}")
+            prior_breakout = frame["Close"].rolling(20).max().shift(1).iloc[-1]
             short_score = sum([
                 row.Close > row.EMA20, row.EMA20 > row.SMA50, row.SMA50 > row.SMA200,
                 row.RSI14 > 50, row.RSI14 > 60, row.MACD > row.MACDSignal,
@@ -41,7 +46,7 @@ class SwingScanner:
             return ScanResult(
                 symbol=symbol, short_score=short_score, short_max_score=self.SHORT_MAX,
                 positional_score=positional_score, positional_max_score=self.POSITIONAL_MAX,
-                signal=signal, price=float(row.Close),
+                signal=signal, as_of=f"{row.name:%Y-%m-%d}", price=float(row.Close),
                 change_pct=float((row.Close / previous.Close - 1) * 100),
                 rsi=float(row.RSI14), atr_pct=float(row.ATR14 / row.Close * 100),
                 volume_ratio=float(row.Volume / row.VolumeSMA20), reason=self._reason(short_score),
@@ -73,12 +78,12 @@ class SwingScanner:
         
         results = [asdict(self.scan(symbol, history)) for symbol, history in histories.items()]
         
-        # Add NOT_FOUND results for stocks not available in Yahoo Finance
+        # Add NOT_FOUND results for symbols with no data
         for symbol in not_found:
             results.append(asdict(ScanResult(
                 symbol=symbol, short_score=0, short_max_score=self.SHORT_MAX,
                 positional_score=0, positional_max_score=self.POSITIONAL_MAX,
-                signal=Signal.NOT_FOUND, reason="Not found in Yahoo Finance"
+                signal=Signal.NOT_FOUND, reason="No data returned by Yahoo Finance"
             )))
         
         columns = list(ScanResult.__dataclass_fields__)

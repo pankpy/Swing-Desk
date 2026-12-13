@@ -24,6 +24,7 @@ class ScanResult:
     atr_pct: float | None = None
     volume_ratio: float | None = None
     reason: str = ""
+    as_of: str | None = None
 
     @property
     def short_score_pct(self) -> float:
