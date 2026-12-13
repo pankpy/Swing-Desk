@@ -68,6 +68,11 @@ Enter NSE symbols separated by commas (for example, `RELIANCE, TCS, INFY, HDFCBA
 python -m pytest
 ```
 
+## Version history
+
+- **v1.1.0**: fixes stale prices for steadily rising stocks, switches to Wilder RSI, ignores today's unfinished candle, adds an "As of" column, reorganizes the UI code and upgrades dependencies.
+- **v1.0.0**: initial stable version.
+
 ## Disclaimer
 
 **⚠️ IMPORTANT LEGAL NOTICE**
